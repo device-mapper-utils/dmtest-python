@@ -75,17 +75,18 @@ class BlkTrace:
     def stop_blktrace(self):
         self._blktrace.stdout.close()
         self._blktrace.terminate()
+        stdout, _ = self._blkparse.communicate()
         self._blktrace.wait()
+        return stdout
 
     def __enter__(self):
         time.sleep(1)  # why do we need this?  udev again?
         return self
 
     def __exit__(self, _exc_type, _exc_value, _traceback):
-        self.stop_blktrace()
+        stdout = self.stop_blktrace()
         log.info("completed blktrace")
 
-        stdout, _ = self._blkparse.communicate()
         self._events = parse_events(stdout, self._complete)
 
     @property
