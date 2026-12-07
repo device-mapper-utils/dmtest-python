@@ -53,7 +53,7 @@ class BlkTrace:
         self._blktrace = subprocess.Popen(
             blktrace_cmd,
             stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             bufsize=1,
             universal_newlines=True,
         )
