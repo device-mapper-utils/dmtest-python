@@ -49,38 +49,38 @@ class BlkTrace:
 
         dep.add_exe("blktrace")
         dep.add_exe("blkparse")
-        log.info(f"starting blktrace: {blktrace_cmd}")
-        self._blktrace = subprocess.Popen(
-            blktrace_cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            bufsize=1,
-            universal_newlines=True,
-        )
 
         blkparse_cmd = ["blkparse", "-f", '"%a %d %S %N %c\n"', "-i", "-"]
         log.info(f"starting blkparse: {blkparse_cmd}")
+        self._blkparse = subprocess.Popen(
+            blkparse_cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            universal_newlines=True,
+        )
 
+        log.info(f"starting blktrace: {blktrace_cmd}")
         try:
-            self._blkparse = subprocess.Popen(
-                blkparse_cmd,
-                stdin=self._blktrace.stdout,
-                stdout=subprocess.PIPE,
-                universal_newlines=True,
+            self._blktrace = subprocess.Popen(
+                blktrace_cmd,
+                stdout=self._blkparse.stdin,
+                stderr=subprocess.DEVNULL,
             )
         except Exception:
-            self.stop_blktrace()
+            self._blkparse.communicate()
             raise
 
     def stop_blktrace(self):
-        self._blktrace.stdout.close()
         self._blktrace.terminate()
         stdout, _ = self._blkparse.communicate()
         self._blktrace.wait()
         return stdout
 
     def __enter__(self):
-        time.sleep(1)  # why do we need this?  udev again?
+        # A SIGTERM that arrives during blktrace's startup can be lost.
+        # Give blktrace time to start, so it traces all test I/O and
+        # stop_blktrace() can use SIGTERM.
+        time.sleep(1)
         return self
 
     def __exit__(self, _exc_type, _exc_value, _traceback):
