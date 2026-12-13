@@ -8,7 +8,7 @@ import subprocess
 import unittest
 import xml.etree.ElementTree as ET
 
-from dmtest.assertions import assert_equal
+from dmtest.assertions import assert_equal, assert_true
 from dmtest.cache_stack import ManagedCacheStack, CachePolicy
 from dmtest.process import run
 
@@ -54,16 +54,28 @@ def check_mappings_truncation(cmeta, old_cache_dump, new_nr_origin_blocks):
     root = tree.getroot()
     mappings_trunc = root.find("mappings").iter("mapping")
 
+    SENTINEL = object()
+    mapping_new = next(mappings_trunc, SENTINEL)
     for mapping in root_old.find("mappings").iter("mapping"):
         if int(mapping.attrib["origin_block"]) < new_nr_origin_blocks:
-            mapping_new = next(mappings_trunc)
+            while (
+                    mapping_new is not SENTINEL
+                    and int(mapping_new.attrib["cache_block"]) < int(mapping.attrib["cache_block"])
+            ):
+                assert_true(int(mapping_new.attrib["origin_block"]) < new_nr_origin_blocks)
+                mapping_new = next(mappings_trunc, SENTINEL)
+
+            assert_true(mapping_new is not SENTINEL)
             assert_equal(mapping_new.attrib["cache_block"], mapping.attrib["cache_block"])
             assert_equal(mapping_new.attrib["origin_block"], mapping.attrib["origin_block"])
             assert_equal(mapping_new.attrib["dirty"], mapping.attrib["dirty"])
+            mapping_new = next(mappings_trunc, SENTINEL)
 
-    # There might be extra mappings in the expanded cache. Just ignore them.
-    for mapping_new in mappings_trunc:
-        pass
+    # The remaining mappings come from promotions. They must lie within the new origin size.
+    while mapping_new is not SENTINEL:
+        assert_true(int(mapping_new.attrib["origin_block"]) < new_nr_origin_blocks)
+        mapping_new = next(mappings_trunc, SENTINEL)
+
 
 def check_sized_metadata(cmeta, old_cache_dump, new_origin_size):
     # ensure the discard bitset size was changed according to the cache target length
