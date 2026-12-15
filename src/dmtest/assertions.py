@@ -10,6 +10,13 @@ def assert_raises(callback):
     assert failed
 
 
+def assert_true(condition, message=None):
+    if not condition:
+        error_message = f"{message}: " if message else ""
+        error_message += "condition is not true"
+        raise AssertionError(error_message)
+
+
 def assert_equal(actual, expected, message=None):
     if actual != expected:
         error_message = f"{message}: " if message else ""
